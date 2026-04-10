@@ -15,7 +15,7 @@ npm install -g repofetch
 Before using repofetch, authenticate with your GitHub account:
 
 ```bash
-repofetch auth --login
+repofetch auth login
 ```
 
 ### Browse Repositories

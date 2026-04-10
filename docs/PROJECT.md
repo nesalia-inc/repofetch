@@ -29,7 +29,7 @@ Every output is wrapped in XML-like tags or JSON, optimized for LLM parsing and 
 npm install -g repofetch
 
 # Setup GitHub Token (required for search and higher rate limits)
-repofetch auth --login
+repofetch auth login
 ```
 
 ---
