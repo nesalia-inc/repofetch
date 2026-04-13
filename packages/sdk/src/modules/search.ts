@@ -7,7 +7,7 @@
 
 import type { GitHubContext, SearchResult, SearchOptions, SearchMatch } from '../types.js';
 import type { Result } from '../errors.js';
-import { SearchError, AuthenticationError } from '../errors.js';
+import { SearchError, AuthenticationError, SdkError } from '../errors.js';
 import { request } from '../internal/fetch-transport.js';
 
 interface GitHubSearchResponse {
@@ -103,10 +103,13 @@ export async function searchSearch(
     if (error instanceof SearchError || error instanceof AuthenticationError) {
       return { ok: false, error };
     }
+    // For other errors (like NotFoundError from fetch-transport), preserve statusCode
+    const statusCode = error instanceof SdkError ? error.statusCode : null;
     return {
       ok: false,
       error: new SearchError(
-        error instanceof Error ? error.message : 'Unknown error occurred'
+        error instanceof Error ? error.message : 'Unknown error occurred',
+        statusCode
       ),
     };
   }
