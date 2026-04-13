@@ -1,6 +1,6 @@
 {
   "name": "@nesalia/repofetch",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": false,
   "type": "module",
   "main": "./dist/index.js",
@@ -22,7 +22,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@nesalia/repofetch-sdk": "^0.1.0"
+    "@nesalia/repofetch-sdk": "^1.0.0"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
