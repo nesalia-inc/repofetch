@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { ping } from '../src/index';
+import { createClient } from '../src/index';
 
-describe('ping', () => {
-  it('should return pong', () => {
-    expect(ping()).toBe('pong');
+describe('CLI', () => {
+  it('should create a client', async () => {
+    const client = await createClient();
+    expect(client).toBeDefined();
+    expect(client.repos).toBeDefined();
+    expect(client.search).toBeDefined();
+    expect(client.tree).toBeDefined();
+    expect(client.auth).toBeDefined();
   });
 });
