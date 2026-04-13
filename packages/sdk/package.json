@@ -1,6 +1,6 @@
 {
   "name": "@nesalia/repofetch-sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": false,
   "type": "module",
   "main": "./dist/index.js",
@@ -18,6 +18,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "keytar": "^7.9.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

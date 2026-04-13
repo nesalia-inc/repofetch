@@ -6,7 +6,7 @@
  * @example
  * import { createClient } from '@nesalia/repofetch-sdk';
  * 
- * const client = createClient({
+ * const client = await createClient({
  *   token: process.env.GITHUB_TOKEN,
  * });
  * 
@@ -38,6 +38,12 @@ export type { TreeModule, TreeResult, TreeOptions, TreeNode } from './types.js';
 
 export { authGetStatus } from './modules/auth.js';
 export type { AuthModule, AuthStatus, RateLimitStatus, RateLimitInfo } from './types.js';
+
+// ---------------------------------------------------------------------------
+// Keychain Exports
+// ---------------------------------------------------------------------------
+
+export { setToken, getToken, deleteToken } from './internal/keychain.js';
 
 // ---------------------------------------------------------------------------
 // Error Exports

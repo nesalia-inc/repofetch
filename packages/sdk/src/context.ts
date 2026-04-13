@@ -16,6 +16,7 @@ import { reposLs, reposRead, reposGetMetadata } from './modules/repos.js';
 import { searchSearch } from './modules/search.js';
 import { treeGetTree } from './modules/tree.js';
 import { authGetStatus } from './modules/auth.js';
+import { getToken } from './internal/keychain.js';
 
 /**
  * Default configuration values.
@@ -50,13 +51,18 @@ function getEnv(name: string): string | null {
  * Config resolution order (first defined wins):
  * 1. Explicit config argument
  * 2. GITHUB_TOKEN environment variable
- * 3. Defaults
+ * 3. Keychain token (via keytar)
  */
-export function resolveConfig(config: ClientConfig = {}): ResolvedConfig {
+export async function resolveConfig(config: ClientConfig = {}): Promise<ResolvedConfig> {
+  const token = config.token !== undefined 
+    ? config.token 
+    : (getEnv(GITHUB_TOKEN_ENV) ?? null);
+
+  // If no token found, try to get from keychain
+  const keychainToken = token === null ? await getToken() : null;
+
   return {
-    token: config.token !== undefined 
-      ? config.token 
-      : (getEnv(GITHUB_TOKEN_ENV) ?? null),
+    token: token ?? keychainToken,
     baseUrl: config.baseUrl ?? DEFAULT_BASE_URL,
     fetch: config.fetch ?? globalThis.fetch,
   };
@@ -67,17 +73,17 @@ export function resolveConfig(config: ClientConfig = {}): ResolvedConfig {
  * 
  * The context is the primary dependency injection mechanism for the SDK.
  */
-export function createContext(config: ClientConfig = {}): GitHubContext {
+export async function createContext(config: ClientConfig = {}): Promise<GitHubContext> {
   return {
-    config: resolveConfig(config),
+    config: await resolveConfig(config),
   };
 }
 
 /**
  * Creates a GitHub client from configuration.
  */
-export function createClient(config: ClientConfig = {}): GitHubClient {
-  const ctx = createContext(config);
+export async function createClient(config: ClientConfig = {}): Promise<GitHubClient> {
+  const ctx = await createContext(config);
 
   return {
     repos: {
