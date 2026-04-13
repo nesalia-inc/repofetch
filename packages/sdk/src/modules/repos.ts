@@ -4,8 +4,10 @@
 
 import type { GitHubContext, RepositoryContentsResult, FileContentsResult, RepositoryMetadata } from '../types.js';
 import type { GitHubContentsResponse, GitHubRepoResponse } from '../types.js';
-import type { Result } from '../errors.js';
-import { SdkError, ReposError } from '../errors.js';
+import type { Result } from '@deessejs/fp';
+import type { SdkError } from '../sdk-errors.js';
+import { ok, err, isOk, isErr, mapResult, flatMapResult } from '@deessejs/fp';
+import { ReposError } from '../sdk-errors.js';
 import { request } from '../internal/fetch-transport.js';
 import { mapContentsResponse, mapFileContent, mapRepoResponse } from '../internal/response-mapper.js';
 
@@ -18,27 +20,12 @@ export async function reposLs(
   repo: string,
   path?: string
 ): Promise<Result<RepositoryContentsResult, SdkError>> {
-  try {
-    const clean = path ? cleanPath(path) : "";
-    const endpoint = "/repos/" + repo + "/contents/" + clean;
+  const clean = path ? cleanPath(path) : "";
+  const endpoint = "/repos/" + repo + "/contents/" + clean;
 
-    const response = await request<GitHubContentsResponse>(ctx, endpoint);
-    const result = mapContentsResponse(repo, path ?? "", response);
+  const result = await request<GitHubContentsResponse>(ctx, endpoint);
 
-    return { ok: true, value: result };
-  } catch (error) {
-    if (error instanceof SdkError) {
-      return { ok: false, error };
-    }
-    return {
-      ok: false,
-      error: new ReposError(
-        error instanceof Error ? error.message : "Unknown error occurred",
-        null,
-        repo
-      ),
-    };
-  }
+  return mapResult(result, (response) => mapContentsResponse(repo, path ?? "", response));
 }
 
 export async function reposRead(
@@ -47,68 +34,43 @@ export async function reposRead(
   paths: string[]
 ): Promise<Result<FileContentsResult, SdkError>> {
   if (paths.length === 0) {
-    return {
-      ok: false,
-      error: new ReposError("No paths provided", null, repo),
-    };
+    return err(ReposError({ message: "No paths provided", statusCode: null, repo }));
   }
 
-  try {
-    const responses = await Promise.all(
-      paths.map(async (filePath) => {
-        const endpoint = "/repos/" + repo + "/contents/" + cleanPath(filePath);
-        return request<GitHubContentsResponse>(ctx, endpoint);
-      })
-    );
+  const cleanedPaths = paths.map(cleanPath);
+  const endpoints = cleanedPaths.map(filePath => "/repos/" + repo + "/contents/" + filePath);
 
-    const files = responses.map((response) => {
+  // Request all files
+  const results = await Promise.all(
+    endpoints.map(endpoint => request<GitHubContentsResponse>(ctx, endpoint))
+  );
+
+  // Check if any request failed
+  for (const result of results) {
+    if (isErr(result)) {
+      return result;
+    }
+  }
+
+  // All requests succeeded - extract the file contents
+  const files = results
+    .filter(isOk)
+    .map((result, index) => {
+      const response = result.value;
       const entry = Array.isArray(response) ? response[0] : response;
       return mapFileContent(entry, repo);
     });
 
-    return {
-      ok: true,
-      value: {
-        repo,
-        files,
-      },
-    };
-  } catch (error) {
-    if (error instanceof SdkError) {
-      return { ok: false, error };
-    }
-    return {
-      ok: false,
-      error: new ReposError(
-        error instanceof Error ? error.message : "Unknown error occurred",
-        null,
-        repo
-      ),
-    };
-  }
+  return ok({ repo, files });
 }
 
 export async function reposGetMetadata(
   ctx: GitHubContext,
   repo: string
 ): Promise<Result<RepositoryMetadata, SdkError>> {
-  try {
-    const endpoint = "/repos/" + repo;
-    const response = await request<GitHubRepoResponse>(ctx, endpoint);
-    const metadata = mapRepoResponse(response);
+  const endpoint = "/repos/" + repo;
 
-    return { ok: true, value: metadata };
-  } catch (error) {
-    if (error instanceof SdkError) {
-      return { ok: false, error };
-    }
-    return {
-      ok: false,
-      error: new ReposError(
-        error instanceof Error ? error.message : "Unknown error occurred",
-        null,
-        repo
-      ),
-    };
-  }
+  const result = await request<GitHubRepoResponse>(ctx, endpoint);
+
+  return mapResult(result, mapRepoResponse);
 }

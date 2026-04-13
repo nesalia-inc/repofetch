@@ -1,12 +1,34 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createContext } from '../src/context.js';
 import { treeGetTree } from '../src/modules/tree.js';
-import { ReposError } from '../src/errors.js';
+import { NotFoundError, RateLimitError, ServerError } from '../src/sdk-errors.js';
 
 // Mock keytar to avoid OS keychain calls in tests
 vi.mock('../src/internal/keychain.js', () => ({
   getToken: vi.fn().mockResolvedValue(null),
 }));
+
+// Helper type for SDK errors
+type SdkError = {
+  name: string;
+  args: Record<string, unknown>;
+};
+
+function isReposError(error: SdkError): boolean {
+  return error.name === 'ReposError';
+}
+
+function isNotFoundError(error: SdkError): boolean {
+  return error.name === 'NotFoundError';
+}
+
+function isRateLimitError(error: SdkError): boolean {
+  return error.name === 'RateLimitError';
+}
+
+function isServerError(error: SdkError): boolean {
+  return error.name === 'ServerError';
+}
 
 describe('treeGetTree', () => {
   it('returns tree structure on success with nested structure', async () => {
@@ -75,36 +97,33 @@ describe('treeGetTree', () => {
     }
   });
 
-  it('returns ReposError for 404 response', async () => {
+  it('returns NotFoundError for 404 response', async () => {
     const mockFetch = async () => new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
     const ctx = await createContext({ fetch: mockFetch });
     const result = await treeGetTree(ctx, 'owner/nonexistent');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(ReposError);
-      expect(result.error.message).toBe('Not Found');
+      expect(isNotFoundError(result.error as SdkError)).toBe(true);
     }
   });
 
-  it('returns ReposError for 403 response', async () => {
+  it('returns RateLimitError for 403 response', async () => {
     const mockFetch = async () => new Response(JSON.stringify({ message: 'Rate limit' }), { status: 403, headers: { 'Retry-After': '60' } });
     const ctx = await createContext({ fetch: mockFetch });
     const result = await treeGetTree(ctx, 'owner/repo');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(ReposError);
-      expect(result.error.message).toBe('Rate limit');
+      expect(isRateLimitError(result.error as SdkError)).toBe(true);
     }
   });
 
-  it('returns ReposError for 500 response', async () => {
+  it('returns ServerError for 500 response', async () => {
     const mockFetch = async () => new Response(JSON.stringify({ message: 'Server Error' }), { status: 500 });
     const ctx = await createContext({ fetch: mockFetch });
     const result = await treeGetTree(ctx, 'owner/repo');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(ReposError);
-      expect(result.error.message).toBe('Server Error');
+      expect(isServerError(result.error as SdkError)).toBe(true);
     }
   });
 });

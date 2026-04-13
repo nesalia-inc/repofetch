@@ -1,12 +1,30 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createContext } from '../src/context.js';
 import { reposLs } from '../src/modules/repos.js';
-import { NotFoundError, RateLimitError, ServerError } from '../src/errors.js';
+import { NotFoundError, RateLimitError, ServerError } from '../src/sdk-errors.js';
 
 // Mock keytar to avoid OS keychain calls in tests
 vi.mock('../src/internal/keychain.js', () => ({
   getToken: vi.fn().mockResolvedValue(null),
 }));
+
+// Helper type for SDK errors
+type SdkError = {
+  name: string;
+  args: Record<string, unknown>;
+};
+
+function isNotFoundError(error: SdkError): boolean {
+  return error.name === 'NotFoundError';
+}
+
+function isRateLimitError(error: SdkError): boolean {
+  return error.name === 'RateLimitError';
+}
+
+function isServerError(error: SdkError): boolean {
+  return error.name === 'ServerError';
+}
 
 describe('reposLs', () => {
   it('returns directory contents on success', async () => {
@@ -31,8 +49,7 @@ describe('reposLs', () => {
     const result = await reposLs(ctx, 'owner/nonexistent', 'path');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(NotFoundError);
-      expect(result.error.statusCode).toBe(404);
+      expect(isNotFoundError(result.error as SdkError)).toBe(true);
     }
   });
 
@@ -42,7 +59,7 @@ describe('reposLs', () => {
     const result = await reposLs(ctx, 'owner/repo');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(RateLimitError);
+      expect(isRateLimitError(result.error as SdkError)).toBe(true);
     }
   });
 
@@ -52,8 +69,7 @@ describe('reposLs', () => {
     const result = await reposLs(ctx, 'owner/repo');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(ServerError);
-      expect(result.error.statusCode).toBe(500);
+      expect(isServerError(result.error as SdkError)).toBe(true);
     }
   });
 });

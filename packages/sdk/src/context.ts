@@ -10,7 +10,6 @@ import type { RepositoryContentsResult, FileContentsResult, RepositoryMetadata }
 import type { SearchResult, SearchOptions } from './types.js';
 import type { TreeResult, TreeOptions } from './types.js';
 import type { AuthStatus } from './types.js';
-import type { ReposError, SearchError, AuthError } from './errors.js';
 
 import { reposLs, reposRead, reposGetMetadata } from './modules/repos.js';
 import { searchSearch } from './modules/search.js';

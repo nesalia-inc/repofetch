@@ -1,10 +1,12 @@
 /**
  * Low-level HTTP transport for the GitHub SDK.
+ *
+ * All errors are returned via Result type, not thrown.
  */
 
 import type { GitHubContext } from '../types.js';
+import type { Result } from '@deessejs/fp';
 import {
-  SdkError,
   NotFoundError,
   AuthenticationError,
   RateLimitError,
@@ -12,9 +14,10 @@ import {
   PermissionError,
   ReposError,
   SearchError,
-  AuthError,
   ServerError,
-} from '../errors.js';
+  type SdkError,
+} from '../sdk-errors.js';
+import { ok, err } from '@deessejs/fp';
 
 /**
  * Headers to include with GitHub API requests.
@@ -58,22 +61,33 @@ async function getErrorCode(response: Response): Promise<string | null> {
 
 /**
  * Makes an HTTP request to the GitHub API.
+ *
+ * Returns a Result type instead of throwing exceptions.
  */
 export async function request<T>(
   ctx: GitHubContext,
   endpoint: string,
   options: RequestInit = {}
-): Promise<T> {
+): Promise<Result<T, SdkError>> {
   const url = `${ctx.config.baseUrl}${endpoint}`;
   const headers = buildHeaders(ctx);
 
-  const response = await ctx.config.fetch(url, {
-    ...options,
-    headers: {
-      ...headers,
-      ...options.headers,
-    },
-  });
+  let response: Response;
+  try {
+    response = await ctx.config.fetch(url, {
+      ...options,
+      headers: {
+        ...headers,
+        ...options.headers,
+      },
+    });
+  } catch (networkError) {
+    const error = ReposError({
+      message: networkError instanceof Error ? networkError.message : 'Network error occurred',
+      statusCode: null,
+    });
+    return err(error);
+  }
 
   // Handle error responses
   if (!response.ok) {
@@ -96,44 +110,46 @@ export async function request<T>(
     // Handle specific error types
     switch (status) {
       case 404:
-        throw new NotFoundError(message);
+        return err(NotFoundError({ message }));
 
       case 401:
-        throw new AuthenticationError(message);
+        return err(AuthenticationError({ message }));
 
       case 403:
         // Distinguish between different 403 cases
         if (errorCode === 'resource_not_accessible_to_token') {
-          throw new PermissionError(message);
+          return err(PermissionError({ message }));
         }
         if (errorCode === 'abuse_rate_limit_exceeded') {
-          throw new AbuseRateLimitError(message);
+          return err(AbuseRateLimitError({ message }));
         }
         // Primary rate limit - check for retry-after header
         const retryAfter = getRetryAfter(response);
-        throw new RateLimitError(message, retryAfter);
+        return err(RateLimitError({ message, retryAfter }));
 
       case 422:
-        throw new SearchError(message, status);
+        return err(SearchError({ message, statusCode: status }));
 
       case 503:
-        throw new SearchError(message, status);
+        return err(SearchError({ message, statusCode: status }));
 
       default:
         if (status >= 500) {
-          throw new ServerError(message, status);
+          return err(ServerError({ message, statusCode: status }));
         }
         // Generic error for other status codes
-        throw new ReposError(message, status);
+        return err(ReposError({ message, statusCode: status }));
     }
   }
 
   // Parse and return JSON response
-  return response.json() as Promise<T>;
+  const data = await response.json();
+  return ok(data as T);
 }
 
 /**
  * Makes a raw fetch request without JSON parsing.
+ * Returns the raw Response object for error handling by caller.
  */
 export async function rawRequest(
   ctx: GitHubContext,

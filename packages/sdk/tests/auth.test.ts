@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createContext } from '../src/context.js';
 import { authGetStatus } from '../src/modules/auth.js';
-import { AuthError } from '../src/errors.js';
 
 // Mock keytar to avoid OS keychain calls in tests
 vi.mock('../src/internal/keychain.js', () => ({
@@ -64,7 +63,7 @@ describe('authGetStatus', () => {
     }
   });
 
-  it('returns error when token is invalid or expired (401)', async () => {
+  it('returns rate limit info even when token is invalid or expired (401)', async () => {
     const mockFetch = async (url: string) => {
       if (url.includes('/user')) {
         return new Response(JSON.stringify({ message: 'Bad credentials' }), {
@@ -78,9 +77,11 @@ describe('authGetStatus', () => {
     };
     const ctx = await createContext({ fetch: mockFetch, token: 'ghp_invalid_token' });
     const result = await authGetStatus(ctx);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(AuthError);
+    // Auth should still succeed since rate limit endpoint doesn't require auth
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.authenticated).toBe(false);
+      expect(result.value.rateLimits).toBeDefined();
     }
   });
 

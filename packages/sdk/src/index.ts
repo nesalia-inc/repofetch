@@ -50,7 +50,6 @@ export { setToken, getToken, deleteToken } from './internal/keychain.js';
 // ---------------------------------------------------------------------------
 
 export {
-  SdkError,
   NotFoundError,
   AuthenticationError,
   RateLimitError,
@@ -60,6 +59,8 @@ export {
   SearchError,
   AuthError,
   ServerError,
-} from './errors.js';
+} from './sdk-errors.js';
 
-export type { Result } from './errors.js';
+export type { SdkError } from './sdk-errors.js';
+
+export type { Result } from '@deessejs/fp';

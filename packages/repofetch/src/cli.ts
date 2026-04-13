@@ -41,6 +41,23 @@ function resolveAlias(repo: string): string {
   return aliases[repo] || repo;
 }
 
+// Helper type guard functions for SDK errors
+function isNotFoundError(error: unknown): error is { name: string; args: Record<string, unknown> } {
+  return (error as { name: string })?.name === 'NotFoundError';
+}
+
+function isRateLimitError(error: unknown): error is { name: string; args: Record<string, unknown> } {
+  return (error as { name: string })?.name === 'RateLimitError';
+}
+
+function isAuthenticationError(error: unknown): error is { name: string; args: Record<string, unknown> } {
+  return (error as { name: string })?.name === 'AuthenticationError';
+}
+
+function getErrorMessage(error: unknown): string {
+  return (error as { args: { message?: string } })?.args?.message || 'Unknown error';
+}
+
 function showHelp() {
   console.log('Usage: repofetch <command> [options]');
   console.log('');
@@ -80,7 +97,7 @@ async function main() {
           const prefix = item.type === "dir" ? "[DIR] " : "[FILE]";
           console.log("  " + prefix + " " + item.name);
         });
-      } else { console.error("Error: " + result.error.message); process.exit(1); }
+      } else { console.error("Error: " + getErrorMessage(result.error)); process.exit(1); }
       break;
     }
     case "read": {
@@ -99,9 +116,9 @@ async function main() {
         }
       } else {
         const error = result.error;
-        if (error instanceof NotFoundError) { console.error("Error: File not found"); }
-        else if (error instanceof RateLimitError) { console.error("Error: Rate limited. Retry after " + error.retryAfter + "s"); }
-        else { console.error("Error: " + error.message); }
+        if (isNotFoundError(error)) { console.error("Error: File not found"); }
+        else if (isRateLimitError(error)) { console.error("Error: Rate limited. Retry after " + (error.args.retryAfter ?? 'unknown') + "s"); }
+        else { console.error("Error: " + getErrorMessage(error)); }
         process.exit(1);
       }
       break;
@@ -127,8 +144,8 @@ async function main() {
       const result = await client.search.search(query, { repo, ...options });
       if (!result.ok) {
         const error = result.error;
-        if (error instanceof AuthenticationError) { console.error("Error: Authentication required for search."); }
-        else { console.error("Error: " + error.message); }
+        if (isAuthenticationError(error)) { console.error("Error: Authentication required for search."); }
+        else { console.error("Error: " + getErrorMessage(error)); }
         process.exit(1);
       }
       const { totalMatches, matches } = result.value;
@@ -166,9 +183,9 @@ async function main() {
       const result = await client.tree.getTree(repo, { depth, branch });
       if (!result.ok) {
         const error = result.error;
-        if (error instanceof NotFoundError) { console.error("Error: Repository not found"); }
-        else if (error instanceof RateLimitError) { console.error("Error: Rate limited. Retry after " + error.retryAfter + " seconds"); }
-        else { console.error("Error: " + error.message); }
+        if (isNotFoundError(error)) { console.error("Error: Repository not found"); }
+        else if (isRateLimitError(error)) { console.error("Error: Rate limited. Retry after " + (error.args.retryAfter ?? 'unknown') + " seconds"); }
+        else { console.error("Error: " + getErrorMessage(error)); }
         process.exit(1);
       }
       console.log("Tree of " + repo + " (branch: " + branch + "):");
@@ -285,7 +302,7 @@ async function main() {
         }
       } else {
         console.log("Authenticated: error");
-        console.error("Error: " + result.error.message);
+        console.error("Error: " + getErrorMessage(result.error));
         process.exit(1);
       }
       break;

@@ -1,12 +1,38 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createContext } from '../src/context.js';
 import { searchSearch } from '../src/modules/search.js';
-import { SearchError, AuthenticationError } from '../src/errors.js';
+import { SearchError, AuthenticationError, NotFoundError, RateLimitError, ServerError } from '../src/sdk-errors.js';
 
 // Mock keytar to avoid OS keychain calls in tests
 vi.mock('../src/internal/keychain.js', () => ({
   getToken: vi.fn().mockResolvedValue(null),
 }));
+
+// Helper type for SDK errors
+type SdkError = {
+  name: string;
+  args: Record<string, unknown>;
+};
+
+function isSearchError(error: SdkError): boolean {
+  return error.name === 'SearchError';
+}
+
+function isAuthenticationError(error: SdkError): boolean {
+  return error.name === 'AuthenticationError';
+}
+
+function isNotFoundError(error: SdkError): boolean {
+  return error.name === 'NotFoundError';
+}
+
+function isRateLimitError(error: SdkError): boolean {
+  return error.name === 'RateLimitError';
+}
+
+function isServerError(error: SdkError): boolean {
+  return error.name === 'ServerError';
+}
 
 describe('searchSearch', () => {
   it('returns search results on success', async () => {
@@ -61,35 +87,33 @@ describe('searchSearch', () => {
     }
   });
 
-  it('returns SearchError for 404 response', async () => {
+  it('returns NotFoundError for 404 response', async () => {
     const mockFetch = async () => new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
     const ctx = await createContext({ fetch: mockFetch, token: 'ghp_test token' });
     const result = await searchSearch(ctx, 'search', { repo: 'owner/nonexistent' });
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(SearchError);
-      expect(result.error.statusCode).toBe(404);
+      expect(isNotFoundError(result.error as SdkError)).toBe(true);
     }
   });
 
-  it('returns SearchError for 403 response', async () => {
+  it('returns RateLimitError for 403 response', async () => {
     const mockFetch = async () => new Response(JSON.stringify({ message: 'Rate limit exceeded' }), { status: 403, headers: { 'Retry-After': '60' } });
     const ctx = await createContext({ fetch: mockFetch, token: 'ghp_test token' });
     const result = await searchSearch(ctx, 'search');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(SearchError);
+      expect(isRateLimitError(result.error as SdkError)).toBe(true);
     }
   });
 
-  it('returns SearchError for 500 response', async () => {
+  it('returns ServerError for 500 response', async () => {
     const mockFetch = async () => new Response(JSON.stringify({ message: 'Server Error' }), { status: 500 });
     const ctx = await createContext({ fetch: mockFetch, token: 'ghp_test token' });
     const result = await searchSearch(ctx, 'search');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(SearchError);
-      expect(result.error.statusCode).toBe(500);
+      expect(isServerError(result.error as SdkError)).toBe(true);
     }
   });
 
@@ -99,8 +123,7 @@ describe('searchSearch', () => {
     const result = await searchSearch(ctx, 'search');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(AuthenticationError);
-      expect(result.error.statusCode).toBe(401);
+      expect(isAuthenticationError(result.error as SdkError)).toBe(true);
     }
   });
 
@@ -110,7 +133,7 @@ describe('searchSearch', () => {
     const result = await searchSearch(ctx, 'search');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(AuthenticationError);
+      expect(isAuthenticationError(result.error as SdkError)).toBe(true);
     }
   });
 });

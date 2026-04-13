@@ -2,8 +2,8 @@
  * Type definitions for the GitHub SDK.
  */
 
-import type { Result } from './errors.js';
-import type { SdkError } from './errors.js';
+import type { Result } from '@deessejs/fp';
+import type { SdkError } from './sdk-errors.js';
 
 export interface ClientConfig {
   token?: string | null;
@@ -210,4 +210,4 @@ export interface GitHubTreeEntry {
   url: string;
 }
 
-export type { Result } from './errors.js';
+export type { Result } from '@deessejs/fp';

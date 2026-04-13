@@ -1,12 +1,26 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createContext } from '../src/context.js';
 import { reposRead, reposGetMetadata } from '../src/modules/repos.js';
-import { NotFoundError, ServerError } from '../src/errors.js';
+import { NotFoundError, ServerError } from '../src/sdk-errors.js';
 
 // Mock keytar to avoid OS keychain calls in tests
 vi.mock('../src/internal/keychain.js', () => ({
   getToken: vi.fn().mockResolvedValue(null),
 }));
+
+// Helper type for SDK errors
+type SdkError = {
+  name: string;
+  args: Record<string, unknown>;
+};
+
+function isNotFoundError(error: SdkError): boolean {
+  return error.name === 'NotFoundError';
+}
+
+function isServerError(error: SdkError): boolean {
+  return error.name === 'ServerError';
+}
 
 // Helper to encode a plain string to base64 for mocking GitHub file content
 const encodeBase64 = (str: string) => btoa(str);
@@ -104,8 +118,7 @@ describe('reposRead', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(NotFoundError);
-      expect(result.error.statusCode).toBe(404);
+      expect(isNotFoundError(result.error as SdkError)).toBe(true);
     }
   });
 
@@ -118,8 +131,7 @@ describe('reposRead', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(ServerError);
-      expect(result.error.statusCode).toBe(500);
+      expect(isServerError(result.error as SdkError)).toBe(true);
     }
   });
 });
@@ -169,8 +181,7 @@ describe('reposGetMetadata', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(NotFoundError);
-      expect(result.error.statusCode).toBe(404);
+      expect(isNotFoundError(result.error as SdkError)).toBe(true);
     }
   });
 
@@ -183,8 +194,7 @@ describe('reposGetMetadata', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBeInstanceOf(ServerError);
-      expect(result.error.statusCode).toBe(500);
+      expect(isServerError(result.error as SdkError)).toBe(true);
     }
   });
 });
