@@ -51,16 +51,23 @@ function getEnv(name: string): string | null {
  * 3. Keychain token (via keytar)
  */
 export async function resolveConfig(config: ClientConfig = {}): Promise<ResolvedConfig> {
-  const token = config.token !== undefined 
-    ? config.token 
+  const token = config.token !== undefined
+    ? config.token
     : (getEnv(GITHUB_TOKEN_ENV) ?? null);
 
   // If no token found, try to get from keychain
   const keychainToken = token === null ? await getToken() : null;
 
+  const baseUrl = config.baseUrl ?? DEFAULT_BASE_URL;
+
+  // Warn if using non-HTTPS baseUrl (exposes token)
+  if (baseUrl && !baseUrl.startsWith('https://')) {
+    console.warn('Warning: Using non-HTTPS baseUrl will expose your token. Consider using https://');
+  }
+
   return {
     token: token ?? keychainToken,
-    baseUrl: config.baseUrl ?? DEFAULT_BASE_URL,
+    baseUrl,
     fetch: config.fetch ?? globalThis.fetch,
   };
 }

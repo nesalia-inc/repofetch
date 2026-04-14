@@ -9,7 +9,7 @@ import type { GitHubContext, SearchResult, SearchOptions, SearchMatch } from '..
 import type { Result } from '@deessejs/fp';
 import type { SdkError } from '../sdk-errors.js';
 import { err, mapResult } from '@deessejs/fp';
-import { AuthenticationError } from '../sdk-errors.js';
+import { AuthenticationError, SearchError } from '../sdk-errors.js';
 import { request } from '../internal/fetch-transport.js';
 
 interface GitHubSearchResponse {
@@ -52,6 +52,11 @@ export async function searchSearch(
     return err(AuthenticationError({
       message: 'Search requires a GitHub token. Provide one via config or GITHUB_TOKEN env var.'
     }));
+  }
+
+  // Validate search query doesn't contain dangerous patterns
+  if (query.includes('\x00') || query.length > 500) {
+    return err(SearchError({ message: 'Invalid search query', statusCode: null }));
   }
 
   // Build search query with qualifiers

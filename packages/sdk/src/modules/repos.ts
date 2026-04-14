@@ -46,6 +46,9 @@ export async function reposRead(
   );
 
   // Check if any request failed
+  // Note: This returns only the first error. A better approach would track
+  // partial success and aggregate errors, but that requires a breaking change
+  // to the return type.
   for (const result of results) {
     if (isErr(result)) {
       return result;

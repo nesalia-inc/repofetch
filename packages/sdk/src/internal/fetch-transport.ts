@@ -73,6 +73,9 @@ export async function request<T>(
   const headers = buildHeaders(ctx);
 
   let response: Response;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
+
   try {
     response = await ctx.config.fetch(url, {
       ...options,
@@ -80,13 +83,17 @@ export async function request<T>(
         ...headers,
         ...options.headers,
       },
+      signal: controller.signal,
     });
   } catch (networkError) {
+    clearTimeout(timeoutId);
     const error = ReposError({
       message: networkError instanceof Error ? networkError.message : 'Network error occurred',
       statusCode: null,
     });
     return err(error);
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   // Handle error responses
@@ -117,10 +124,13 @@ export async function request<T>(
 
       case 403:
         // Distinguish between different 403 cases
+        const rateLimitFlag = response.headers.get('x-ratelimit-flag');
         if (errorCode === 'resource_not_accessible_to_token') {
           return err(PermissionError({ message }));
         }
-        if (errorCode === 'abuse_rate_limit_exceeded') {
+        if (errorCode === 'abuse_rate_limit_exceeded' ||
+            errorCode === 'secondary_rate_limit_exceeded' ||
+            rateLimitFlag === 'Abuse rate limit') {
           return err(AbuseRateLimitError({ message }));
         }
         // Primary rate limit - check for retry-after header
@@ -132,6 +142,10 @@ export async function request<T>(
 
       case 503:
         return err(SearchError({ message, statusCode: status }));
+
+      case 429:
+        const retryAfter429 = getRetryAfter(response);
+        return err(RateLimitError({ message: message || 'Rate limit exceeded', retryAfter: retryAfter429 }));
 
       default:
         if (status >= 500) {
@@ -166,4 +180,56 @@ export async function rawRequest(
       ...options.headers,
     },
   });
+}
+
+/**
+ * Sleep for the specified number of milliseconds.
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
+ * Makes an HTTP request with automatic retry on retryable errors.
+ *
+ * Retries 3 times with exponential backoff (1s, 2s, 4s) plus jitter.
+ * Only retries on ServerError (5xx) or AbuseRateLimitError.
+ *
+ * @param ctx - The GitHub context
+ * @param endpoint - API endpoint
+ * @param options - Request options
+ * @param maxRetries - Maximum number of retries (default: 3)
+ */
+export async function requestWithRetry<T>(
+  ctx: GitHubContext,
+  endpoint: string,
+  options: RequestInit = {},
+  maxRetries = 3
+): Promise<Result<T, SdkError>> {
+  let lastError: SdkError;
+
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    const result = await request<T>(ctx, endpoint, options);
+
+    if (result.ok) return result;
+
+    const error = result.error;
+
+    // Only retry on retryable errors
+    if (error.name !== 'ServerError' && error.name !== 'AbuseRateLimitError') {
+      return result;
+    }
+
+    // Don't retry on last attempt
+    if (attempt === maxRetries - 1) return result;
+
+    // Calculate backoff with jitter
+    const baseDelay = Math.min(1000 * Math.pow(2, attempt), 30000);
+    const jitter = Math.random() * 500;
+    await sleep(baseDelay + jitter);
+
+    lastError = error;
+  }
+
+  return err(lastError!);
 }
