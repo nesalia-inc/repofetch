@@ -21,7 +21,7 @@ export async function reposLs(
   path?: string
 ): Promise<Result<RepositoryContentsResult, SdkError>> {
   const clean = path ? cleanPath(path) : "";
-  const endpoint = "/repos/" + repo + "/contents/" + clean;
+  const endpoint = clean ? "/repos/" + repo + "/contents/" + clean : "/repos/" + repo + "/contents";
 
   const result = await request<GitHubContentsResponse>(ctx, endpoint);
 

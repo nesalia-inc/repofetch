@@ -254,10 +254,6 @@ async function main() {
         const name = filteredArgs[2];
         const repo = filteredArgs[3];
         if (!name || !repo) { console.error("Error: name and repo required"); process.exit(1); }
-        // Verify repo exists
-        const testClient = await createClient({ token: process.env.GITHUB_TOKEN });
-        const result = await testClient.repos.ls(repo);
-        if (!result.ok) { console.error("Error: Could not verify repository"); process.exit(1); }
         aliases[name] = repo;
         saveAliases(aliases);
         console.log("Alias '" + name + "' set to '" + repo + "'");
