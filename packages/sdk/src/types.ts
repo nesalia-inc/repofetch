@@ -110,7 +110,7 @@ export interface SearchResult {
 
 export interface SearchMatch {
   path: string;
-  line: number;
+  line: number | null;
   fragment: string;
   sourceUrl: string;
 }

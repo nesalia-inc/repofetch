@@ -92,8 +92,7 @@ export function mapContentsResponse(
  * Maps a GitHub file content response to SDK FileContent.
  */
 export function mapFileContent(
-  entry: GitHubContentsEntry,
-  repo: string
+  entry: GitHubContentsEntry
 ): FileContent {
   // Decode base64 content if present
   let content = '';
@@ -183,6 +182,7 @@ export function buildTreeFromFlatList(
 
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
+      if (part === undefined) continue;
       const isLast = i === parts.length - 1;
       const isDir = entry.type === 'tree';
 
@@ -211,7 +211,7 @@ export function buildTreeFromFlatList(
       if (depth >= maxDepth) {
         // At max depth, convert all subtrees to 'file'
         const result: TreeNode = {};
-        for (const [key, value] of Object.entries(node)) {
+        for (const key of Object.keys(node)) {
           result[key] = 'file';
         }
         return result;

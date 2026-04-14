@@ -148,3 +148,24 @@ export type SdkError =
   | ReturnType<typeof SearchError>
   | ReturnType<typeof AuthError>
   | ReturnType<typeof ServerError>;
+
+/**
+ * Type guard for NotFoundError.
+ */
+export function isNotFoundError(error: SdkError): error is ReturnType<typeof NotFoundError> {
+  return error.name === 'NotFoundError';
+}
+
+/**
+ * Type guard for RateLimitError.
+ */
+export function isRateLimitError(error: SdkError): error is ReturnType<typeof RateLimitError> {
+  return error.name === 'RateLimitError';
+}
+
+/**
+ * Type guard for AuthenticationError.
+ */
+export function isAuthenticationError(error: SdkError): error is ReturnType<typeof AuthenticationError> {
+  return error.name === 'AuthenticationError';
+}

@@ -8,8 +8,8 @@
 import type { GitHubContext, SearchResult, SearchOptions, SearchMatch } from '../types.js';
 import type { Result } from '@deessejs/fp';
 import type { SdkError } from '../sdk-errors.js';
-import { ok, err, isOk, isErr, mapResult } from '@deessejs/fp';
-import { SearchError, AuthenticationError } from '../sdk-errors.js';
+import { err, mapResult } from '@deessejs/fp';
+import { AuthenticationError } from '../sdk-errors.js';
 import { request } from '../internal/fetch-transport.js';
 
 interface GitHubSearchResponse {
@@ -79,12 +79,12 @@ export async function searchSearch(
       // Get fragment from text_matches or use a placeholder
       let fragment = '';
       if (item.text_matches && item.text_matches.length > 0) {
-        fragment = item.text_matches[0].fragment;
+        fragment = item.text_matches[0]?.fragment ?? '';
       }
 
       return {
         path: item.path,
-        line: 1, // GitHub search doesn't provide line numbers in the code search API
+        line: null, // GitHub search doesn't provide line numbers in the code search API
         fragment,
         sourceUrl: item.html_url,
       };

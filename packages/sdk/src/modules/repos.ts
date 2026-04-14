@@ -6,7 +6,7 @@ import type { GitHubContext, RepositoryContentsResult, FileContentsResult, Repos
 import type { GitHubContentsResponse, GitHubRepoResponse } from '../types.js';
 import type { Result } from '@deessejs/fp';
 import type { SdkError } from '../sdk-errors.js';
-import { ok, err, isOk, isErr, mapResult, flatMapResult } from '@deessejs/fp';
+import { ok, err, isOk, isErr, mapResult } from '@deessejs/fp';
 import { ReposError } from '../sdk-errors.js';
 import { request } from '../internal/fetch-transport.js';
 import { mapContentsResponse, mapFileContent, mapRepoResponse } from '../internal/response-mapper.js';
@@ -55,10 +55,10 @@ export async function reposRead(
   // All requests succeeded - extract the file contents
   const files = results
     .filter(isOk)
-    .map((result, index) => {
+    .map((result) => {
       const response = result.value;
-      const entry = Array.isArray(response) ? response[0] : response;
-      return mapFileContent(entry, repo);
+      const entry = Array.isArray(response) ? response[0]! : response;
+      return mapFileContent(entry);
     });
 
   return ok({ repo, files });

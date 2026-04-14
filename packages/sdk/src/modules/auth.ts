@@ -8,9 +8,8 @@ import type { GitHubContext, AuthStatus } from '../types.js';
 import type { GitHubRateLimitResponse, GitHubUserResponse } from '../types.js';
 import type { Result } from '@deessejs/fp';
 import type { SdkError } from '../sdk-errors.js';
-import { ok, err, isOk, isErr, mapResult } from '@deessejs/fp';
-import { AuthError } from '../sdk-errors.js';
-import { request, rawRequest } from '../internal/fetch-transport.js';
+import { isOk, mapResult } from '@deessejs/fp';
+import { request } from '../internal/fetch-transport.js';
 import { mapAuthStatus } from '../internal/response-mapper.js';
 
 /**

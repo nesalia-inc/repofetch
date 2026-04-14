@@ -15,8 +15,8 @@ importers:
   packages/repofetch:
     dependencies:
       '@nesalia/repofetch-sdk':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^1.0.0
+        version: 1.0.0
     devDependencies:
       '@types/node':
         specifier: ^25.6.0
@@ -299,8 +299,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@nesalia/repofetch-sdk@0.1.0':
-    resolution: {integrity: sha512-374qE3LhxSIpfSQlfKk1evfcpvfQN3qI14puhzs0Mvfc6cj4zq0v6pM+pAe+w6TygRlX80RjhPDMdLFKBhptOg==}
+  '@nesalia/repofetch-sdk@1.0.0':
+    resolution: {integrity: sha512-pfoULcBeX68Y2hwkAcv/ZCjoauguvVuIWk1frwIagIkq76GCeK3DpT0zj086ffBlJfOrg0vT60yPH22iuGcRCQ==}
 
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
@@ -1420,9 +1420,11 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@nesalia/repofetch-sdk@0.1.0':
+  '@nesalia/repofetch-sdk@1.0.0':
     dependencies:
+      '@deessejs/fp': 3.0.0
       keytar: 7.9.0
+      zod: 4.3.6
 
   '@pkgjs/parseargs@0.11.0':
     optional: true

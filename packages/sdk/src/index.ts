@@ -62,5 +62,6 @@ export {
 } from './sdk-errors.js';
 
 export type { SdkError } from './sdk-errors.js';
+export { isNotFoundError, isRateLimitError, isAuthenticationError } from './sdk-errors.js';
 
 export type { Result } from '@deessejs/fp';

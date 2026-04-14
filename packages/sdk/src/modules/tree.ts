@@ -10,8 +10,7 @@ import type { GitHubContext, TreeResult, TreeOptions } from '../types.js';
 import type { GitHubTreeResponse } from '../types.js';
 import type { Result } from '@deessejs/fp';
 import type { SdkError } from '../sdk-errors.js';
-import { ok, err, isOk, isErr, mapResult } from '@deessejs/fp';
-import { ReposError } from '../sdk-errors.js';
+import { mapResult } from '@deessejs/fp';
 import { request } from '../internal/fetch-transport.js';
 import { mapTreeResponse } from '../internal/response-mapper.js';
 

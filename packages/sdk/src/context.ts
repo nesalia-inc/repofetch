@@ -6,10 +6,8 @@
  */
 
 import type { ClientConfig, GitHubContext, ResolvedConfig, GitHubClient } from './types.js';
-import type { RepositoryContentsResult, FileContentsResult, RepositoryMetadata } from './types.js';
-import type { SearchResult, SearchOptions } from './types.js';
-import type { TreeResult, TreeOptions } from './types.js';
-import type { AuthStatus } from './types.js';
+import type { SearchOptions } from './types.js';
+import type { TreeOptions } from './types.js';
 
 import { reposLs, reposRead, reposGetMetadata } from './modules/repos.js';
 import { searchSearch } from './modules/search.js';
@@ -27,8 +25,8 @@ const DEFAULT_BASE_URL = 'https://api.github.com';
  */
 const GITHUB_TOKEN_ENV = 'GITHUB_TOKEN';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-declare const process: { env: { [key: string]: any } } | undefined;
+
+declare const process: { env: Record<string, string | undefined> } | undefined;
 
 /**
  * Get environment variable value safely.

@@ -4,11 +4,18 @@
  */
 
 import { createClient } from './index.js';
-import { NotFoundError, RateLimitError, AuthenticationError } from '@nesalia/repofetch-sdk';
-import { setToken, getToken, deleteToken } from '@nesalia/repofetch-sdk';
+import { setToken, deleteToken } from '@nesalia/repofetch-sdk';
 import { homedir } from 'os';
 import { join } from 'path';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
+import { chmod } from 'fs/promises';
+
+
+// Helper type guard functions for SDK errors
+function isAuthenticationError(error: unknown): error is { name: string; args: Record<string, unknown> } {
+  return (error as { name: string })?.name === 'AuthenticationError';
+}
+
 
 // Alias management
 const ALIASES_PATH = join(homedir(), '.config', 'repofetch', 'aliases.json');
@@ -17,6 +24,7 @@ function ensureConfigDir(): void {
   const dir = join(homedir(), '.config', 'repofetch');
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
+    chmod(dir, 0o700); // Owner-only access
   }
 }
 
@@ -41,21 +49,23 @@ function resolveAlias(repo: string): string {
   return aliases[repo] || repo;
 }
 
-// Helper type guard functions for SDK errors
-function isNotFoundError(error: unknown): error is { name: string; args: Record<string, unknown> } {
-  return (error as { name: string })?.name === 'NotFoundError';
-}
-
-function isRateLimitError(error: unknown): error is { name: string; args: Record<string, unknown> } {
-  return (error as { name: string })?.name === 'RateLimitError';
-}
-
-function isAuthenticationError(error: unknown): error is { name: string; args: Record<string, unknown> } {
-  return (error as { name: string })?.name === 'AuthenticationError';
-}
-
 function getErrorMessage(error: unknown): string {
   return (error as { args: { message?: string } })?.args?.message || 'Unknown error';
+}
+
+function outputError(error: unknown, jsonFlag: boolean): void {
+  if (jsonFlag) {
+    const errorObj = {
+      error: {
+        name: (error as { name: string })?.name || 'UnknownError',
+        message: getErrorMessage(error),
+        args: (error as { args?: Record<string, unknown> })?.args,
+      }
+    };
+    console.error(JSON.stringify(errorObj));
+  } else {
+    console.error("Error: " + getErrorMessage(error));
+  }
 }
 
 function showHelp() {
@@ -75,20 +85,26 @@ function showHelp() {
   console.log('');
   console.log('Options:');
   console.log('  -h, --help                                 Show this help');
+  console.log('  --json                                    Output errors as JSON');
 }
 async function main() {
   const args = process.argv.slice(2);
+
+  // Detect --json flag for machine-readable output
+  const jsonFlag = args.includes('--json');
+  const filteredArgs = args.filter(arg => arg !== '--json');
+
   // Only show global help if --help/-h is used alone or with no command
-  if ((args.length === 1 && (args[0] === "--help" || args[0] === "-h")) || args.length === 0) {
+  if ((filteredArgs.length === 1 && (filteredArgs[0] === "--help" || filteredArgs[0] === "-h")) || filteredArgs.length === 0) {
     showHelp();
     return;
   }
-  const command = args[0];
+  const command = filteredArgs[0];
   const client = await createClient({ token: process.env.GITHUB_TOKEN });
   switch (command) {
     case "ls": {
-      const repo = resolveAlias(args[1] || "");
-      const path = args[2];
+      const repo = resolveAlias(filteredArgs[1] || "");
+      const path = filteredArgs[2];
       if (!repo) { console.error("Error: repository required"); process.exit(1); }
       const result = await client.repos.ls(repo, path);
       if (result.ok) {
@@ -97,12 +113,12 @@ async function main() {
           const prefix = item.type === "dir" ? "[DIR] " : "[FILE]";
           console.log("  " + prefix + " " + item.name);
         });
-      } else { console.error("Error: " + getErrorMessage(result.error)); process.exit(1); }
+      } else { outputError(result.error, jsonFlag); process.exit(1); }
       break;
     }
     case "read": {
-      const repo = resolveAlias(args[1] || "");
-      const paths = args.slice(2);
+      const repo = resolveAlias(filteredArgs[1] || "");
+      const paths = filteredArgs.slice(2);
       if (!repo) { console.error("Error: repository required"); process.exit(1); }
       if (paths.length === 0) { console.error("Error: at least one path required"); process.exit(1); }
       const result = await client.repos.read(repo, ...paths);
@@ -116,24 +132,25 @@ async function main() {
         }
       } else {
         const error = result.error;
-        if (isNotFoundError(error)) { console.error("Error: File not found"); }
-        else if (isRateLimitError(error)) { console.error("Error: Rate limited. Retry after " + (error.args.retryAfter ?? 'unknown') + "s"); }
-        else { console.error("Error: " + getErrorMessage(error)); }
+        const errorName = (error as { name: string }).name;
+        if (errorName === 'NotFoundError') { console.error(`Error: Not found${(error.args as { repo?: string }).repo ? ` (${(error.args as { repo?: string }).repo})` : ''}`); }
+        else if (errorName === 'RateLimitError') { console.error("Error: Rate limited. Retry after " + ((error.args as { retryAfter?: number }).retryAfter ?? 'unknown') + "s"); }
+        else { outputError(error, jsonFlag); }
         process.exit(1);
       }
       break;
     }
     case "search": {
-      const searchArgs = args.slice(1);
+      const searchArgs = filteredArgs.slice(1);
       let query = "";
       let repo = "";
-      const extensions = [];
+      const extensions: string[] = [];
       let limit = 30;
       for (let i = 0; i < searchArgs.length; i++) {
-        const arg = searchArgs[i];
-        if (arg === "-r" || arg === "--repo") { repo = resolveAlias(searchArgs[++i]); }
-        else if (arg === "-e" || arg === "--ext") { extensions.push(searchArgs[++i]); }
-        else if (arg === "--limit") { limit = parseInt(searchArgs[++i], 10); }
+        const arg = searchArgs[i] ?? '';
+        if (arg === "-r" || arg === "--repo") { repo = resolveAlias(searchArgs[++i] ?? ''); }
+        else if (arg === "-e" || arg === "--ext") { extensions.push(searchArgs[++i] ?? ''); }
+        else if (arg === "--limit") { limit = parseInt(searchArgs[++i] ?? '30', 10); }
         else if (!query && !arg.startsWith("-")) { query = arg; }
       }
       if (!query) { console.error("Error: search query required"); process.exit(1); }
@@ -145,7 +162,7 @@ async function main() {
       if (!result.ok) {
         const error = result.error;
         if (isAuthenticationError(error)) { console.error("Error: Authentication required for search."); }
-        else { console.error("Error: " + getErrorMessage(error)); }
+        else { outputError(error, jsonFlag); }
         process.exit(1);
       }
       const { totalMatches, matches } = result.value;
@@ -154,6 +171,7 @@ async function main() {
       console.log("");
       for (let i = 0; i < matches.length; i++) {
         const match = matches[i];
+        if (!match) continue;
         console.log((i + 1) + ". " + match.path + ":" + match.line);
         console.log("   " + match.fragment.trim());
         console.log("");
@@ -162,14 +180,14 @@ async function main() {
       break;
     }
     case "tree": {
-      const treeArgs = args.slice(1);
+      const treeArgs = filteredArgs.slice(1);
       let repo = "";
       let depth = 3;
       let branch = "main";
       for (let i = 0; i < treeArgs.length; i++) {
-        const arg = treeArgs[i];
-        if (arg === "--depth") { depth = parseInt(treeArgs[++i], 10); }
-        else if (arg === "--branch") { branch = treeArgs[++i]; }
+        const arg = treeArgs[i] ?? '';
+        if (arg === "--depth") { depth = parseInt(treeArgs[++i] ?? '3', 10); }
+        else if (arg === "--branch") { branch = treeArgs[++i] ?? 'main'; }
         else if (!arg.startsWith("-")) { repo = resolveAlias(arg); }
       }
       if (!repo) {
@@ -183,9 +201,10 @@ async function main() {
       const result = await client.tree.getTree(repo, { depth, branch });
       if (!result.ok) {
         const error = result.error;
-        if (isNotFoundError(error)) { console.error("Error: Repository not found"); }
-        else if (isRateLimitError(error)) { console.error("Error: Rate limited. Retry after " + (error.args.retryAfter ?? 'unknown') + " seconds"); }
-        else { console.error("Error: " + getErrorMessage(error)); }
+        const errorName = (error as { name: string }).name;
+        if (errorName === 'NotFoundError') { console.error("Error: Repository not found"); }
+        else if (errorName === 'RateLimitError') { console.error("Error: Rate limited. Retry after " + ((error.args as { retryAfter?: number }).retryAfter ?? 'unknown') + " seconds"); }
+        else { outputError(error, jsonFlag); }
         process.exit(1);
       }
       console.log("Tree of " + repo + " (branch: " + branch + "):");
@@ -196,7 +215,7 @@ async function main() {
         const entries = Object.entries(node);
         entries.forEach(([name, value], index) => {
           const isEntryLast = index === entries.length - 1;
-          const connector = isEntryLast ? String.fromCharCode(96) + "--- " : "|--- ";
+          const connector = isEntryLast ? '└── ' : '│   ';
           const newPrefix = prefix + (isEntryLast ? "    " : "|   ");
           console.log(prefix + connector + name);
           if (value !== "file" && typeof value === "object" && value !== null) {
@@ -208,7 +227,7 @@ async function main() {
       break;
     }
     case "alias": {
-      const subcommand = args[1];
+      const subcommand = filteredArgs[1];
       if (subcommand === "--help" || subcommand === "-h" || subcommand === "help") {
         console.log("Usage: repofetch alias <command> [options]");
         console.log("");
@@ -232,8 +251,8 @@ async function main() {
         break;
       }
       if (subcommand === "set") {
-        const name = args[2];
-        const repo = args[3];
+        const name = filteredArgs[2];
+        const repo = filteredArgs[3];
         if (!name || !repo) { console.error("Error: name and repo required"); process.exit(1); }
         // Verify repo exists
         const testClient = await createClient({ token: process.env.GITHUB_TOKEN });
@@ -245,7 +264,7 @@ async function main() {
         break;
       }
       if (subcommand === "rm") {
-        const name = args[2];
+        const name = filteredArgs[2];
         if (!name) { console.error("Error: name required"); process.exit(1); }
         if (!aliases[name]) { console.error("Alias '" + name + "' not found"); process.exit(1); }
         delete aliases[name];
@@ -258,9 +277,9 @@ async function main() {
       break;
     }
     case "auth": {
-      const subcommand = args[1];
+      const subcommand = filteredArgs[1];
       if (subcommand === "set") {
-        const token = args[2];
+        const token = filteredArgs[2];
         if (!token) { console.error("Error: token required"); process.exit(1); }
         try {
           const testClient = await createClient({ token });
@@ -278,7 +297,7 @@ async function main() {
       }
       if (subcommand === "logout") {
         try { await deleteToken(); console.log("Token removed."); }
-        catch (error) { console.error("Error: Failed to remove token"); process.exit(1); }
+        catch { console.error("Error: Failed to remove token"); process.exit(1); }
         break;
       }
       if (subcommand !== "status") {
@@ -302,7 +321,7 @@ async function main() {
         }
       } else {
         console.log("Authenticated: error");
-        console.error("Error: " + getErrorMessage(result.error));
+        outputError(result.error, jsonFlag);
         process.exit(1);
       }
       break;

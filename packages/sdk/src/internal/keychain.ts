@@ -1,7 +1,7 @@
 import keytar from 'keytar';
 
 // Service name for repofetch
-const SERVICE_NAME = 'repofetch';
+const SERVICE_NAME = 'nesalia-repofetch-github-token';
 const TOKEN_ACCOUNT = 'github-token';
 
 /**
