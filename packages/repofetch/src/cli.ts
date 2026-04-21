@@ -215,7 +215,7 @@ async function main() {
         const entries = Object.entries(node);
         entries.forEach(([name, value], index) => {
           const isEntryLast = index === entries.length - 1;
-          const connector = isEntryLast ? '└── ' : '│   ';
+          const connector = isEntryLast ? '└── ' : '├── ';
           const newPrefix = prefix + (isEntryLast ? "    " : "|   ");
           console.log(prefix + connector + name);
           if (value !== "file" && typeof value === "object" && value !== null) {
